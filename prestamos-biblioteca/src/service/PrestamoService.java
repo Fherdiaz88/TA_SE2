@@ -1,14 +1,14 @@
 package service;
 
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import model.Estudiante;
 import model.Libro;
 import model.Prestamo;
 import repository.EstudianteRepository;
 import repository.LibroRepository;
 import repository.PrestamoRepository;
-
-import java.time.LocalDate;
-import java.util.List;
 
 public class PrestamoService {
     private static final int MAX_PRESTAMOS_ACTIVOS = 3;
@@ -19,15 +19,20 @@ public class PrestamoService {
     private final PrestamoRepository prestamoRepo;
 
     public PrestamoService(EstudianteRepository estudianteRepo,
-                           LibroRepository libroRepo,
-                           PrestamoRepository prestamoRepo) {
+            LibroRepository libroRepo,
+            PrestamoRepository prestamoRepo) {
         this.estudianteRepo = estudianteRepo;
         this.libroRepo = libroRepo;
         this.prestamoRepo = prestamoRepo;
     }
 
-    // --- PARTE DE FERNANDO ---
     public Prestamo registrarPrestamo(String cedula, String codigoLibro, int diasPrestamo) {
+
+        if (diasPrestamo <= 0) {
+            throw new IllegalArgumentException(
+                    "Los días de préstamo deben ser mayores que cero");
+        }
+
         Estudiante estudiante = estudianteRepo.buscarPorCedula(cedula)
                 .orElseThrow(() -> new IllegalArgumentException("No existe un estudiante con cédula: " + cedula));
 
@@ -35,12 +40,14 @@ public class PrestamoService {
                 .orElseThrow(() -> new IllegalArgumentException("No existe un libro con código: " + codigoLibro));
 
         if (!libro.isDisponible()) {
-            throw new IllegalStateException("El libro '" + libro.getTitulo() + "' no está disponible.");
+            throw new IllegalStateException("El libro '" + libro.getTitulo() + "' no está disponible");
         }
 
         long activos = prestamoRepo.contarActivosPorCedula(cedula);
+
         if (activos >= MAX_PRESTAMOS_ACTIVOS) {
-            throw new IllegalStateException("El estudiante ya tiene el máximo permitido de " + MAX_PRESTAMOS_ACTIVOS + " préstamos activos.");
+            throw new IllegalStateException(
+                    "El estudiante ya tiene el máximo permitido de " + MAX_PRESTAMOS_ACTIVOS + " préstamos activos");
         }
 
         LocalDate hoy = LocalDate.now();
@@ -53,15 +60,46 @@ public class PrestamoService {
         return nuevo;
     }
 
-    // --- PARTE DE PAOLA (implementar lógica y conectar con UI) ---
+    // Cálculo de multas
     public double calcularMulta(Prestamo prestamo, LocalDate fechaEvaluacion) {
-        // TODO Paola: calcular días de atraso y multiplicar por MULTA_POR_DIA (0.50 USD)
-        throw new UnsupportedOperationException("Pendiente de implementación por Paola");
+        if (prestamo == null || fechaEvaluacion == null) {
+            throw new IllegalArgumentException("El préstamo y la fecha de evaluación son obligatorios");
+        }
+
+        LocalDate fechaFinal;
+
+        if (prestamo.getFechaDevolucionReal() != null) {
+            fechaFinal = prestamo.getFechaDevolucionReal();
+        } else {
+            fechaFinal = fechaEvaluacion;
+        }
+
+        long diasAtraso = ChronoUnit.DAYS.between(
+                prestamo.getFechaDevolucionEsperada(), fechaFinal);
+
+        if (diasAtraso <= 0) {
+            return 0.0;
+        }
+
+        return diasAtraso * MULTA_POR_DIA;
     }
 
+    // Consulta del historial
     public List<Prestamo> consultarHistorialPorCedula(String cedula) {
-        // TODO Paola: validar cédula y retornar prestamoRepo.listarPorCedula(cedula)
-        throw new UnsupportedOperationException("Pendiente de implementación por Paola");
+        if (cedula == null || !cedula.matches("\\d{10}")) {
+            throw new IllegalArgumentException("La cédula debe contener exactamente 10 dígitos numéricos");
+        }
+
+        return prestamoRepo.listarPorCedula(cedula);
+    }
+
+    // Búsqueda de préstamo por ID
+    public Prestamo buscarPrestamoPorId(int id) {
+        return prestamoRepo.listarTodos().stream()
+                .filter(p -> p.getId() == id)
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No existe un préstamo con ID: " + id));
     }
 
     public EstudianteRepository getEstudianteRepo() {

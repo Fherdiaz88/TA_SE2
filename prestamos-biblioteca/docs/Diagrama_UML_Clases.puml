@@ -1,0 +1,212 @@
+@startuml
+title Diagrama UML de Clases\nSistema de Gestión de Préstamos Bibliotecarios Universitarios
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam defaultFontName Arial
+skinparam defaultFontColor #20202D
+skinparam ArrowColor #343447
+
+skinparam classBackgroundColor #F0EFFB
+skinparam classBorderColor #8580D8
+skinparam classFontColor #20202D
+skinparam classBorderThickness 1.5
+
+skinparam packageBorderColor #8580D8
+skinparam packageBorderThickness 1.5
+
+skinparam noteBackgroundColor #FFFFFF
+skinparam noteBorderColor #8580D8
+
+skinparam linetype ortho
+skinparam nodesep 25
+skinparam ranksep 35
+
+hide circle
+
+top to bottom direction
+
+' PUNTO DE ENTRADA
+
+class Main {
+    + {static} main(args: String[]): void
+}
+
+' CAPA DE INTERFAZ DE USUARIO
+
+package "ui" #FDF2FC {
+
+    class MenuConsola {
+        - service: PrestamoService {readOnly}
+        - scanner: Scanner {readOnly}
+        --
+        + MenuConsola(service: PrestamoService)
+        + iniciar(): void
+        - mostrarMenu(): void
+        - registrarPrestamo(): void
+        - calcularMulta(): void
+        - consultarHistorial(): void
+    }
+}
+
+' CAPA DE SERVICIO
+
+package "service" #EDFCF9 {
+
+    class PrestamoService {
+        - {static} MAX_PRESTAMOS_ACTIVOS: int = 3 {readOnly}
+        + {static} MULTA_POR_DIA: double = 0.50 {readOnly}
+        - estudianteRepo: EstudianteRepository {readOnly}
+        - libroRepo: LibroRepository {readOnly}
+        - prestamoRepo: PrestamoRepository {readOnly}
+        --
+        + PrestamoService(estudianteRepo: EstudianteRepository,\n libroRepo: LibroRepository, prestamoRepo: PrestamoRepository)
+        + registrarPrestamo(cedula: String, codigoLibro: String, diasPrestamo: int): Prestamo
+        + calcularMulta(prestamo: Prestamo, fechaEvaluacion: LocalDate): double
+        + consultarHistorialPorCedula(cedula: String): List<Prestamo>
+        + buscarPrestamoPorId(id: int): Prestamo
+        + getEstudianteRepo(): EstudianteRepository
+        + getLibroRepo(): LibroRepository
+        + getPrestamoRepo(): PrestamoRepository
+    }
+}
+
+' CAPA DE REPOSITORIO
+
+package "repository" #FFF7EA {
+
+    class EstudianteRepository {
+        - estudiantes: List<Estudiante> {readOnly}
+        --
+        + EstudianteRepository()
+        + guardar(estudiante: Estudiante): void
+        + buscarPorCedula(cedula: String): Optional<Estudiante>
+        + listarTodos(): List<Estudiante>
+    }
+
+    class PrestamoRepository {
+        - prestamos: List<Prestamo> {readOnly}
+        - siguienteId: int = 1
+        --
+        + generarId(): int
+        + guardar(prestamo: Prestamo): void
+        + listarPorCedula(cedula: String): List<Prestamo>
+        + contarActivosPorCedula(cedula: String): long
+        + listarTodos(): List<Prestamo>
+    }
+
+    class LibroRepository {
+        - libros: List<Libro> {readOnly}
+        --
+        + LibroRepository()
+        + guardar(libro: Libro): void
+        + buscarPorCodigo(codigo: String): Optional<Libro>
+        + listarTodos(): List<Libro>
+    }
+}
+
+' ENTIDADES DEL DOMINIO
+
+package "model" #E8FCFC {
+
+    class Estudiante {
+        - cedula: String {readOnly}
+        - nombreCompleto: String {readOnly}
+        - carrera: String {readOnly}
+        --
+        + Estudiante(cedula: String, nombreCompleto: String,\n carrera: String)
+        + getCedula(): String
+        + getNombreCompleto(): String
+        + getCarrera(): String
+        + toString(): String
+    }
+
+    class Prestamo {
+        - id: int {readOnly}
+        - estudiante: Estudiante {readOnly}
+        - libro: Libro {readOnly}
+        - fechaPrestamo: LocalDate {readOnly}
+        - fechaDevolucionEsperada: LocalDate {readOnly}
+        - fechaDevolucionReal: LocalDate
+        - activo: boolean
+        --
+        + Prestamo(id: int, estudiante: Estudiante, libro: Libro,\n fechaPrestamo: LocalDate, fechaDevolucionEsperada: LocalDate)
+        + getId(): int
+        + getEstudiante(): Estudiante
+        + getLibro(): Libro
+        + getFechaPrestamo(): LocalDate
+        + getFechaDevolucionEsperada(): LocalDate
+        + getFechaDevolucionReal(): LocalDate
+        + setFechaDevolucionReal(fechaDevolucionReal: LocalDate): void
+        + isActivo(): boolean
+        + setActivo(activo: boolean): void
+        + toString(): String
+    }
+
+    class Libro {
+        - codigo: String {readOnly}
+        - titulo: String {readOnly}
+        - autor: String {readOnly}
+        - disponible: boolean
+        --
+        + Libro(codigo: String, titulo: String, autor: String)
+        + getCodigo(): String
+        + getTitulo(): String
+        + getAutor(): String
+        + isDisponible(): boolean
+        + setDisponible(disponible: boolean): void
+        + toString(): String
+    }
+}
+
+' DEPENDENCIAS DEL PUNTO DE ENTRADA
+
+Main .down.> MenuConsola
+Main ..> PrestamoService
+Main ..> EstudianteRepository
+Main ..> PrestamoRepository
+Main ..> LibroRepository
+
+' RELACIONES ENTRE CAPAS
+
+MenuConsola -down-> "1" PrestamoService
+MenuConsola ..> Prestamo
+
+PrestamoService -down-> "1" EstudianteRepository
+PrestamoService -down-> "1" PrestamoRepository
+PrestamoService -down-> "1" LibroRepository
+
+PrestamoService ..> Estudiante
+PrestamoService ..> Prestamo
+PrestamoService ..> Libro
+
+' ALMACENAMIENTO DE ENTIDADES
+
+EstudianteRepository -down-> "0..*" Estudiante
+PrestamoRepository -down-> "0..*" Prestamo
+LibroRepository -down-> "0..*" Libro
+
+' ASOCIACIONES DEL DOMINIO
+
+Prestamo "0..*" -left-> "1" Estudiante
+Prestamo "0..*" -right-> "1" Libro
+
+' ORGANIZACION VISUAL
+
+EstudianteRepository -[hidden]right-> PrestamoRepository
+PrestamoRepository -[hidden]right-> LibroRepository
+
+Estudiante -[hidden]right-> Prestamo
+Prestamo -[hidden]right-> Libro
+
+' REGLAS DE NEGOCIO
+
+note right of PrestamoService
+    Reglas de negocio:
+    - Máximo 3 préstamos activos por estudiante.
+    - Multa de 0.50 USD por día de atraso.
+    - Días de préstamo mayores que cero.
+end note
+@enduml
